@@ -1,39 +1,63 @@
 import express from "express";
+import mongoose from "mongoose";
 import cors from "cors";
 import dotenv from "dotenv";
-
-import connectDB from "./config/db.js";
-import contactRoutes from "./routes/contactRoutes.js";
 
 dotenv.config();
 
 const app = express();
 
-// DATABASE
-connectDB();
-
-// MIDDLEWARE
-app.use(cors());
+app.use(cors({
+  origin: "http://localhost:5173"
+}));
 
 app.use(express.json());
 
-// LOGGER
-app.use((req, res, next) => {
-  console.log(req.method, req.url);
-  next();
+mongoose.connect(process.env.MONGO_URI)
+.then(() => {
+  console.log("MongoDB Connected");
+
+  app.listen(5555, () => {
+    console.log("Server running on 5555");
+  });
+
+})
+.catch((err) => {
+  console.log("MongoDB Error:", err);
 });
 
-// ROUTES
-app.use("/api/contact", contactRoutes);
+const contactSchema = new mongoose.Schema({
+  name: String,
+  email: String,
+  message: String
+});
 
-// TEST ROUTE
+const Contact = mongoose.model("Contact", contactSchema);
+
+app.post("/contact", async (req, res) => {
+
+  try {
+
+    const newContact = new Contact(req.body);
+
+    await newContact.save();
+
+    res.status(201).json({
+      message: "Contact Saved Successfully"
+    });
+
+  } catch (error) {
+
+    console.log(error);
+
+    res.status(500).json({
+      message: "Server Error"
+    });
+
+  }
+
+});
+
 app.get("/", (req, res) => {
   res.send("Backend Running");
-});
-
-// SERVER
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
 });
